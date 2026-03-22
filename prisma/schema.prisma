@@ -1,0 +1,137 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Brand {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  tagline     String
+  description String
+  logoUrl     String
+  bannerUrl   String
+  origin      String    // e.g., "Punjab", "West Bengal"
+  established Int       // year
+  products    Product[]
+  createdAt   DateTime  @default(now())
+}
+
+model Product {
+  id              String      @id @default(cuid())
+  name            String
+  slug            String      @unique
+  description     String
+  longDescription String
+  imageUrl        String
+  imageGallery    String      // stored as JSON string of URLs (sqlite array fallback)
+  riceType        String      // "Basmati", "Sona Masuri", "Ponni", etc.
+  grainLength     String      // "Long", "Medium", "Short"
+  aroma           String      // "High", "Medium", "Low"
+  cookingTime     String      // "15 min", "20 min"
+  origin          String
+  brand           Brand       @relation(fields: [brandId], references: [id])
+  brandId         String
+  variants        Variant[]
+  cartItems       CartItem[]
+  orderItems      OrderItem[]
+  isFeatured      Boolean     @default(false)
+  tags            String      // stored as JSON string tags
+  createdAt       DateTime    @default(now())
+}
+
+model Variant {
+  id         String    @id @default(cuid())
+  product    Product   @relation(fields: [productId], references: [id])
+  productId  String
+  weight     Float     // in kg
+  unit       String    // "kg", "quintal"
+  price      Float     // per unit in INR
+  bulkPrice  Float     // price per unit when buying >50kg
+  stock      Int
+  sku        String    @unique
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  phone         String?
+  passwordHash  String?
+  googleId      String?
+  addresses     Address[]
+  orders        Order[]
+  cart          Cart?
+  role          String    @default("customer") // "customer" | "admin"
+  createdAt     DateTime  @default(now())
+}
+
+model Address {
+  id         String   @id @default(cuid())
+  user       User     @relation(fields: [userId], references: [id])
+  userId     String
+  fullName   String
+  phone      String
+  line1      String
+  line2      String?
+  city       String
+  state      String
+  pincode    String
+  isDefault  Boolean  @default(false)
+  type       String   // "home" | "business" | "warehouse"
+}
+
+model Cart {
+  id        String     @id @default(cuid())
+  user      User       @relation(fields: [userId], references: [id])
+  userId    String     @unique
+  items     CartItem[]
+  updatedAt DateTime   @updatedAt
+}
+
+model CartItem {
+  id         String   @id @default(cuid())
+  cart       Cart     @relation(fields: [cartId], references: [id])
+  cartId     String
+  product    Product  @relation(fields: [productId], references: [id])
+  productId  String
+  variantId  String
+  quantity   Int
+  orderType  String   // "bulk" | "selective"
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  user            User        @relation(fields: [userId], references: [id])
+  userId          String
+  items           OrderItem[]
+  shippingAddress String      // JSON string representation
+  billingAddress  String      // JSON string representation
+  paymentMethod   String      // "cod" | "upi" | "bank_transfer" | "razorpay"
+  paymentStatus   String      @default("pending")
+  orderStatus     String      @default("placed")
+  subtotal        Float
+  deliveryCharge  Float
+  gstAmount       Float
+  totalAmount     Float
+  notes           String?
+  gstNumber       String?     // for B2B buyers
+  placedAt        DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  order     Order    @relation(fields: [orderId], references: [id])
+  orderId   String
+  product   Product  @relation(fields: [productId], references: [id])
+  productId String
+  variantId String
+  quantity  Int
+  priceAtPurchase Float
+  orderType String
+}
